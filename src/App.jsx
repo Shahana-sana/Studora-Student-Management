@@ -3,30 +3,13 @@ import Login from "./Login.jsx";
 import { useEffect, useState } from "react";
 import "./App.css";
 
+const API_URL = "http://localhost:5000/api/students";
+
 function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [activePage, setActivePage] = useState("dashboard");
-
-  const initialStudents = [
-    { id: 1, name: "Shahana S", email: "shahana@gmail.com", course: "B.Tech", department: "AIDS", phone: "9876543210" },
-    { id: 2, name: "Lavanya R", email: "lavanya@gmail.com", course: "B.Tech", department: "CSE", phone: "9876543211" },
-    { id: 3, name: "Divya K", email: "divya@gmail.com", course: "B.Tech", department: "ECE", phone: "9876543212" },
-    { id: 4, name: "Priya M", email: "priya@gmail.com", course: "B.Tech", department: "IT", phone: "9876543213" },
-    { id: 5, name: "Sneha T", email: "sneha@gmail.com", course: "B.Tech", department: "AIDS", phone: "9876543214" }
-  ];
-
-  const [students, setStudents] = useState(() => {
-    try {
-      const savedStudents = localStorage.getItem("studoraStudents");
-      return savedStudents ? JSON.parse(savedStudents) : initialStudents;
-    } catch {
-      return initialStudents;
-    }
-  });
-
-  useEffect(() => {
-    localStorage.setItem("studoraStudents", JSON.stringify(students));
-  }, [students]);
+  const [students, setStudents] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   const [form, setForm] = useState({
     name: "",
@@ -39,6 +22,29 @@ function App() {
   const [search, setSearch] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [message, setMessage] = useState("");
+
+  // FETCH STUDENTS FROM MYSQL
+  const fetchStudents = async () => {
+    try {
+      const response = await fetch(API_URL);
+
+      if (!response.ok) {
+        throw new Error("Failed to fetch students.");
+      }
+
+      const data = await response.json();
+      setStudents(data);
+    } catch (error) {
+      console.error("Fetch error:", error);
+      setMessage("Unable to load students. Please check the server.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchStudents();
+  }, []);
 
   const filteredStudents = students.filter((student) =>
     `${student.name} ${student.id} ${student.department} ${student.email}`
@@ -67,10 +73,15 @@ function App() {
     setActivePage("register");
   };
 
-  const handleSubmit = (e) => {
+  // REGISTER AND UPDATE STUDENT
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!form.name.trim() || !form.email.trim() || !form.phone.trim()) {
+    if (
+      !form.name.trim() ||
+      !form.email.trim() ||
+      !form.phone.trim()
+    ) {
       setMessage("Please fill in all required fields.");
       return;
     }
@@ -96,22 +107,41 @@ function App() {
       return;
     }
 
-    if (editingId !== null) {
-      setStudents(students.map((student) =>
-        student.id === editingId
-          ? { ...form, id: editingId }
-          : student
-      ));
-      setMessage("Student updated successfully!");
-    } else {
-      setStudents([...students, { ...form, id: Date.now() }]);
-      setMessage("Student registered successfully!");
-    }
+    try {
+      const url = editingId !== null
+        ? `${API_URL}/${editingId}`
+        : API_URL;
 
-    resetForm();
-    setActivePage("students");
+      const method = editingId !== null ? "PUT" : "POST";
+
+      const response = await fetch(url, {
+        method,
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(form)
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Something went wrong.");
+      }
+
+      setMessage(data.message);
+
+      await fetchStudents();
+
+      resetForm();
+      setActivePage("students");
+
+    } catch (error) {
+      console.error("Save error:", error);
+      setMessage(error.message || "Unable to save student.");
+    }
   };
 
+  // EDIT STUDENT
   const handleEdit = (student) => {
     setForm({
       name: student.name,
@@ -126,13 +156,31 @@ function App() {
     setActivePage("register");
   };
 
-  const handleDelete = (id) => {
+  // DELETE STUDENT
+  const handleDelete = async (id) => {
     if (window.confirm("Are you sure you want to delete this student?")) {
-      setStudents(students.filter((student) => student.id !== id));
-      setMessage("Student deleted successfully!");
+      try {
+        const response = await fetch(`${API_URL}/${id}`, {
+          method: "DELETE"
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || "Failed to delete student.");
+        }
+
+        setMessage(data.message);
+        await fetchStudents();
+
+      } catch (error) {
+        console.error("Delete error:", error);
+        setMessage(error.message || "Unable to delete student.");
+      }
     }
   };
 
+  // STUDENT TABLE
   const renderStudentTable = (list) => (
     <div className="table-card">
       <h2>👥 Student List</h2>
@@ -160,6 +208,7 @@ function App() {
                 <td>{student.course}</td>
                 <td>{student.department}</td>
                 <td>{student.phone}</td>
+
                 <td className="actions">
                   <button
                     className="edit-btn"
@@ -237,6 +286,7 @@ function App() {
             onClick={() => {
               setMessage("");
               setActivePage("students");
+              fetchStudents();
             }}
           >
             ♧ Student List
@@ -247,6 +297,7 @@ function App() {
             onClick={() => {
               setMessage("");
               setActivePage("search");
+              fetchStudents();
             }}
           >
             ⌕ Search Student
@@ -284,6 +335,10 @@ function App() {
 
         {message && (
           <p className="message" role="status">{message}</p>
+        )}
+
+        {loading && (
+          <p className="message">Loading students...</p>
         )}
 
         {/* DASHBOARD PAGE */}
@@ -329,6 +384,7 @@ function App() {
               <h2>Welcome to Studora!</h2>
               <p>Manage your student records easily using the sidebar.</p>
               <br />
+
               <button
                 className="primary-btn"
                 onClick={openRegisterPage}

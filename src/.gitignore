@@ -1,0 +1,9 @@
+
+node_modules/
+dist/
+.env
+*.db
+# Sensitive and local files
+.env
+*.db
+node_modules/

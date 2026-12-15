@@ -18,31 +18,49 @@ router.post("/register", async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(password, 12);
 
-    db.prepare(
-      "INSERT INTO users (email, password) VALUES (?, ?)"
-    ).run(email.toLowerCase(), hashedPassword);
+    await db.execute(
+      "INSERT INTO users (email, password) VALUES (?, ?)",
+      [email.toLowerCase(), hashedPassword]
+    );
 
     res.json({ message: "Account created successfully!" });
+
   } catch (error) {
-    res.status(400).json({ message: "Email may already be registered." });
+    console.error("Registration error:", error);
+
+    res.status(400).json({
+      message: "Email may already be registered."
+    });
   }
 });
 
 // User Login
 router.post("/login", async (req, res) => {
-  const { email, password } = req.body;
+  try {
+    const { email, password } = req.body;
 
-  const user = db.prepare(
-    "SELECT * FROM users WHERE email = ?"
-  ).get(email?.toLowerCase());
+    const [users] = await db.execute(
+      "SELECT * FROM users WHERE email = ?",
+      [email?.toLowerCase()]
+    );
 
-  if (!user || !(await bcrypt.compare(password || "", user.password))) {
-    return res.status(401).json({
-      message: "Invalid email or password."
+    const user = users[0];
+
+    if (!user || !(await bcrypt.compare(password || "", user.password))) {
+      return res.status(401).json({
+        message: "Invalid email or password."
+      });
+    }
+
+    res.json({ message: "Login successful!" });
+
+  } catch (error) {
+    console.error("Login error:", error);
+
+    res.status(500).json({
+      message: "Login failed. Please try again."
     });
   }
-
-  res.json({ message: "Login successful!" });
 });
 
 export default router;
