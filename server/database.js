@@ -20,6 +20,19 @@ await db.execute(`
   )
 `);
 
+await db.execute(`
+  CREATE TABLE IF NOT EXISTS students (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    email VARCHAR(255) NOT NULL,
+    course VARCHAR(100) NOT NULL,
+    department VARCHAR(100) NOT NULL,
+    phone VARCHAR(20) NOT NULL
+  )
+`);
+
+console.log("Students Table Ready!");
+
 console.log("MySQL Database Connected Successfully!");
 
 export default db;

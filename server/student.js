@@ -7,9 +7,13 @@ const router = express.Router();
 // GET all students
 router.get("/", async (req, res) => {
   try {
-    const [students] = await db.execute(
-      "SELECT * FROM students ORDER BY id DESC"
-    );
+  
+const [students] = await db.execute(
+  `SELECT id, name, email, course, department, phone
+   FROM students
+   ORDER BY id DESC`
+);
+ 
     res.json(students);
   } catch (error) {
     console.error(error);
